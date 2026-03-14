@@ -15,7 +15,6 @@
  * Tools: memory_learn, memory_recall, memory_handover
  */
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
-import { Type } from "@sinclair/typebox";
 import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { join, basename } from "node:path";
 import { homedir } from "node:os";
@@ -152,13 +151,14 @@ function generateHandover(): string {
   return handover;
 }
 
-export default function (pi: ExtensionAPI) {
+export default function init(pi: ExtensionAPI) {
   ensureDirs();
 
   // ── Commands ──────────────────────────────────────────────────
-  pi.registerCommand("memory", {
+  pi.addCommand({
+    name: 'memory',
     description: "Three-layer memory: /memory status|learn|recall|handover|episode",
-    handler: async (args) => {
+    handler: async (args: string) => {
       const parts = (args || "").trim().split(/\s+/);
       const cmd = parts[0] || "status";
       const rest = parts.slice(1).join(" ");
@@ -247,59 +247,59 @@ export default function (pi: ExtensionAPI) {
   });
 
   // ── Tools ─────────────────────────────────────────────────────
-  pi.registerTool({
+  pi.addTool({
     name: "memory_learn",
-    description: "Record a learning/insight into the project's MEMORY.md. Persists across sessions. Use when discovering a pattern, gotcha, decision, or anything worth remembering for this project.",
-    parameters: Type.Object({
-      insight: Type.String({ description: "The learning or insight to record" }),
-      category: Type.Optional(Type.String({ description: "Category: pattern, decision, gotcha, architecture, process" })),
-    }),
-    execute: async (params) => {
+    description: "Record a learning/insight into the project's MEMORY.md. Persists across sessions.",
+    parameters: {
+      type: 'object',
+      properties: {
+        insight: { type: 'string', description: "The learning or insight to record" },
+        category: { type: 'string', description: "Category: pattern, decision, gotcha, architecture, process" },
+      },
+      required: ['insight'],
+    },
+    handler: async (params: { insight: string; category?: string }) => {
       const result = appendProjectLearning(params.insight, params.category);
       return `Recorded in ${result.path}: ${result.insight}`;
     }
   });
 
-  pi.registerTool({
+  pi.addTool({
     name: "memory_recall",
-    description: "Search project memory (MEMORY.md) and episodic memory for relevant context. Use at the start of a session to recall what happened before, or when you need context about past decisions.",
-    parameters: Type.Object({
-      query: Type.Optional(Type.String({ description: "Search query. Omit to get recent memory." })),
-      limit: Type.Optional(Type.Number({ description: "Max episodes to return (default 5)" })),
-    }),
-    execute: async (params) => {
+    description: "Search project memory (MEMORY.md) and episodic memory for relevant context.",
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: "Search query. Omit to get recent memory." },
+        limit: { type: 'number', description: "Max episodes to return (default 5)" },
+      },
+    },
+    handler: async (params: { query?: string; limit?: number }) => {
       if (!params.query) {
         const episodes = loadEpisodes(params.limit || 5);
         const projectMem = loadProjectMemory();
-        return JSON.stringify({ 
-          projectMemory: projectMem.slice(-2000),
-          recentEpisodes: episodes 
-        }, null, 2);
+        return JSON.stringify({ projectMemory: projectMem.slice(-2000), recentEpisodes: episodes }, null, 2);
       }
       return JSON.stringify(searchMemory(params.query), null, 2);
     }
   });
 
-  pi.registerTool({
+  pi.addTool({
     name: "memory_handover",
-    description: "Generate a handover document for the current project. Contains: last session focus, blockers, next actions, recent learnings. Use when ending a session or when another agent needs to pick up work.",
-    parameters: Type.Object({
-      summary: Type.Optional(Type.String({ description: "Summary of what was accomplished this session" })),
-      focus: Type.Optional(Type.String({ description: "What the current focus area is" })),
-      blockers: Type.Optional(Type.Array(Type.String(), { description: "Current blockers" })),
-      nextActions: Type.Optional(Type.Array(Type.String(), { description: "Suggested next actions" })),
-    }),
-    execute: async (params) => {
-      // Save episode if summary provided
+    description: "Generate a handover document for the current project.",
+    parameters: {
+      type: 'object',
+      properties: {
+        summary: { type: 'string', description: "Summary of what was accomplished" },
+        focus: { type: 'string', description: "Current focus area" },
+        blockers: { type: 'array', items: { type: 'string' }, description: "Current blockers" },
+        nextActions: { type: 'array', items: { type: 'string' }, description: "Next actions" },
+      },
+    },
+    handler: async (params: { summary?: string; focus?: string; blockers?: string[]; nextActions?: string[] }) => {
       if (params.summary) {
-        saveEpisode({
-          summary: params.summary,
-          focus: params.focus,
-          blockers: params.blockers,
-          nextActions: params.nextActions,
-        });
+        saveEpisode({ summary: params.summary, focus: params.focus, blockers: params.blockers, nextActions: params.nextActions });
       }
-      
       const handover = generateHandover();
       const handoverPath = join(process.cwd(), "HANDOVER.md");
       writeFileSync(handoverPath, handover);

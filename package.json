@@ -1,6 +1,6 @@
 {
   "name": "@artale/pi-memory",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Persistent memory for Pi. MEMORY.md per project + episodic JSONL. Learn patterns, recall context, generate handovers.",
   "keywords": ["pi-package"],
   "license": "MIT",
