@@ -1,0 +1,19 @@
+{
+  "name": "@artale/pi-memory",
+  "version": "1.0.0",
+  "description": "Persistent memory for Pi. MEMORY.md per project + episodic JSONL. Learn patterns, recall context, generate handovers.",
+  "keywords": ["pi-package"],
+  "license": "MIT",
+  "author": "artale",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arosstale/pi-memory.git"
+  },
+  "files": ["src/extension.ts"],
+  "pi": {
+    "extensions": ["src/extension.ts"]
+  },
+  "peerDependencies": {
+    "@mariozechner/pi-coding-agent": "*"
+  }
+}
