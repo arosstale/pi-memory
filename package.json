@@ -7,7 +7,7 @@
   "author": "artale",
   "repository": {
     "type": "git",
-    "url": "https://github.com/arosstale/pi-memory.git"
+    "url": "https://github.com/artale93/pi-memory.git"
   },
   "files": ["src/extension.ts"],
   "pi": {
