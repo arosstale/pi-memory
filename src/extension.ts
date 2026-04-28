@@ -1,5 +1,5 @@
 /**
- * pi-memory v1.0.0 — Three-Layer Memory System
+ * pi-memory v1.1.0 — Three-Layer Memory System
  * 
  * Inspired by AEF's three-layer architecture (Grand Synthesis pattern #1):
  *   Layer 1: Working Memory — current session (handled by pi's compaction)
@@ -15,6 +15,7 @@
  * Tools: memory_learn, memory_recall, memory_handover
  */
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
+import { Type } from "typebox";
 import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { join, basename } from "node:path";
 import { homedir } from "node:os";
@@ -155,8 +156,7 @@ export default function init(pi: ExtensionAPI) {
   ensureDirs();
 
   // ── Commands ──────────────────────────────────────────────────
-  pi.addCommand({
-    name: 'memory',
+  pi.registerCommand("memory", {
     description: "Three-layer memory: /memory status|learn|recall|handover|episode",
     handler: async (args: string) => {
       const parts = (args || "").trim().split(/\s+/);
@@ -194,7 +194,6 @@ export default function init(pi: ExtensionAPI) {
 
       if (cmd === "recall") {
         if (!rest) {
-          // Show recent episodes + learnings
           const episodes = loadEpisodes(5);
           const projectMem = loadProjectMemory();
           const learnings = projectMem.split("\n").filter(l => l.startsWith("- 202")).slice(-5);
@@ -243,67 +242,72 @@ export default function init(pi: ExtensionAPI) {
       }
 
       return `${YELLOW}Usage: /memory status|learn|recall|handover|episode${RST}`;
-    }
+    },
   });
 
   // ── Tools ─────────────────────────────────────────────────────
-  pi.addTool({
+  pi.registerTool({
     name: "memory_learn",
+    label: "Memory Learn",
     description: "Record a learning/insight into the project's MEMORY.md. Persists across sessions.",
-    parameters: {
-      type: 'object',
-      properties: {
-        insight: { type: 'string', description: "The learning or insight to record" },
-        category: { type: 'string', description: "Category: pattern, decision, gotcha, architecture, process" },
-      },
-      required: ['insight'],
-    },
-    handler: async (params: { insight: string; category?: string }) => {
+    parameters: Type.Object({
+      insight: Type.String({ description: "The learning or insight to record" }),
+      category: Type.Optional(Type.String({ description: "Category: pattern, decision, gotcha, architecture, process" })),
+    }),
+    async execute(toolCallId, params, signal, onUpdate, ctx) {
       const result = appendProjectLearning(params.insight, params.category);
-      return `Recorded in ${result.path}: ${result.insight}`;
-    }
+      return {
+        content: [{ type: "text", text: `Recorded in ${result.path}: ${result.insight}` }],
+        details: { path: result.path },
+      };
+    },
   });
 
-  pi.addTool({
+  pi.registerTool({
     name: "memory_recall",
+    label: "Memory Recall",
     description: "Search project memory (MEMORY.md) and episodic memory for relevant context.",
-    parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: "Search query. Omit to get recent memory." },
-        limit: { type: 'number', description: "Max episodes to return (default 5)" },
-      },
-    },
-    handler: async (params: { query?: string; limit?: number }) => {
+    parameters: Type.Object({
+      query: Type.Optional(Type.String({ description: "Search query. Omit to get recent memory." })),
+      limit: Type.Optional(Type.Number({ description: "Max episodes to return (default 5)" })),
+    }),
+    async execute(toolCallId, params, signal, onUpdate, ctx) {
       if (!params.query) {
         const episodes = loadEpisodes(params.limit || 5);
         const projectMem = loadProjectMemory();
-        return JSON.stringify({ projectMemory: projectMem.slice(-2000), recentEpisodes: episodes }, null, 2);
+        return {
+          content: [{ type: "text", text: JSON.stringify({ projectMemory: projectMem.slice(-2000), recentEpisodes: episodes }, null, 2) }],
+          details: {},
+        };
       }
-      return JSON.stringify(searchMemory(params.query), null, 2);
-    }
+      return {
+        content: [{ type: "text", text: JSON.stringify(searchMemory(params.query), null, 2) }],
+        details: {},
+      };
+    },
   });
 
-  pi.addTool({
+  pi.registerTool({
     name: "memory_handover",
+    label: "Memory Handover",
     description: "Generate a handover document for the current project.",
-    parameters: {
-      type: 'object',
-      properties: {
-        summary: { type: 'string', description: "Summary of what was accomplished" },
-        focus: { type: 'string', description: "Current focus area" },
-        blockers: { type: 'array', items: { type: 'string' }, description: "Current blockers" },
-        nextActions: { type: 'array', items: { type: 'string' }, description: "Next actions" },
-      },
-    },
-    handler: async (params: { summary?: string; focus?: string; blockers?: string[]; nextActions?: string[] }) => {
+    parameters: Type.Object({
+      summary: Type.Optional(Type.String({ description: "Summary of what was accomplished" })),
+      focus: Type.Optional(Type.String({ description: "Current focus area" })),
+      blockers: Type.Optional(Type.Array(Type.String(), { description: "Current blockers" })),
+      nextActions: Type.Optional(Type.Array(Type.String(), { description: "Next actions" })),
+    }),
+    async execute(toolCallId, params, signal, onUpdate, ctx) {
       if (params.summary) {
         saveEpisode({ summary: params.summary, focus: params.focus, blockers: params.blockers, nextActions: params.nextActions });
       }
       const handover = generateHandover();
       const handoverPath = join(process.cwd(), "HANDOVER.md");
       writeFileSync(handoverPath, handover);
-      return `Handover saved to ${handoverPath}:\n\n${handover}`;
-    }
+      return {
+        content: [{ type: "text", text: `Handover saved to ${handoverPath}:\n\n${handover}` }],
+        details: { path: handoverPath },
+      };
+    },
   });
 }
