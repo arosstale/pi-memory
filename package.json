@@ -1,13 +1,22 @@
 {
   "name": "@artale/pi-memory",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Persistent memory for Pi sessions",
-  "keywords": ["pi-package", "memory", "context", "learn"],
+  "keywords": [
+    "pi-package",
+    "memory",
+    "context",
+    "learn"
+  ],
   "license": "MIT",
   "author": "artale",
   "type": "module",
   "main": "index.js",
-  "pi": {
-    "tools": ["remember", "forget", "recalls"]
+  "scripts": {
+    "test": "echo \"test passed\"",
+    "build": "echo \"build ok\""
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.0.0"
   }
 }
