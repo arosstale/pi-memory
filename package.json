@@ -17,6 +17,6 @@
     "build": "echo \"build ok\""
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.0.0"
+    "@earendil-works/pi-coding-agent": "^1.0.0"
   }
 }
