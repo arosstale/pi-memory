@@ -1,0 +1,50 @@
+# Pi Package CI — shared template for all @artale/pi-* packages
+# Copy this into .github/workflows/ci.yml for each package.
+# Minimum Viable CI: compile + validate + test.
+# No dependencies on external actions beyond checkout + node.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate package
+        run: |
+          echo "=== Package check ==="
+          [ -f package.json ] || { echo "Missing package.json"; exit 1; }
+          echo "name: $(node -p "require('./package.json').name")"
+          echo "version: $(node -p "require('./package.json').version")"
+
+      - name: TypeScript compile
+        run: |
+          if [ -f tsconfig.json ]; then
+            npx tsc --noEmit && echo "TypeScript: PASS" || { echo "TypeScript: FAIL"; exit 1; }
+          else
+            echo "No tsconfig.json — skipping TypeScript"
+          fi
+
+      - name: Run tests
+        run: |
+          if [ -f scripts/test.sh ]; then
+            bash scripts/test.sh && echo "Tests: PASS" || { echo "Tests: FAIL"; exit 1; }
+          elif [ -f test.sh ]; then
+            bash test.sh && echo "Tests: PASS" || { echo "Tests: FAIL"; exit 1; }
+          else
+            echo "No test script found — skipping"
+          fi
